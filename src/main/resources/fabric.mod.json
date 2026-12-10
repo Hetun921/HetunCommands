@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "hetuncommands",
+	"version": "${version}",
+	"name": "HetunCommands",
+	"description": "一个简易指令模组",
+	"authors": [
+		"河豚Hetun"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/hetuncommands/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.hetun.hetuncommands.HetunCommands"
+		]
+	},
+	"mixins": [
+		"hetuncommands.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

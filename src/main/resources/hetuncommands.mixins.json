@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.hetun.hetuncommands.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"TeleportCommandMixin",
+		"ServerPlayerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
