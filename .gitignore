@@ -38,3 +38,7 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+#modmenu
+ModMenu-21.0.3.zip
+ModMenu-21.0.3/

@@ -24,6 +24,7 @@ import com.hetun.hetuncommands.back.BackPoints;
 import com.hetun.hetuncommands.home.Home;
 import com.hetun.hetuncommands.home.HomeInput;
 import com.hetun.hetuncommands.home.Homes;
+import com.hetun.hetuncommands.util.Features;
 import com.hetun.hetuncommands.util.Teleports;
 
 /**
@@ -121,13 +122,15 @@ public final class HomeCommand {
 		return names;
 	}
 
-	private static int usage(CommandSourceStack source) {
+	private static int usage(CommandSourceStack source) throws CommandSyntaxException {
+		Features.requireEnabled(Features.homeEnabled(), "home");
 		source.sendSuccess(() -> USAGE, false);
 		return 1;
 	}
 
 	private static int set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
+		Features.requireEnabled(Features.homeEnabled(), "home");
 		ServerPlayer player = source.getPlayerOrException();
 
 		HomeInput.Split split = HomeInput.splitForSet(StringArgumentType.getString(context, "args"));
@@ -150,6 +153,7 @@ public final class HomeCommand {
 
 	private static int delete(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
+		Features.requireEnabled(Features.homeEnabled(), "home");
 		ServerPlayer player = source.getPlayerOrException();
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
@@ -167,6 +171,7 @@ public final class HomeCommand {
 
 	private static int teleport(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
+		Features.requireEnabled(Features.homeEnabled(), "home");
 		ServerPlayer player = source.getPlayerOrException();
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
@@ -193,6 +198,7 @@ public final class HomeCommand {
 
 	private static int list(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
+		Features.requireEnabled(Features.homeEnabled(), "home");
 		ServerPlayer player = source.getPlayerOrException();
 		Map<String, Home> homes = Homes.all(player);
 

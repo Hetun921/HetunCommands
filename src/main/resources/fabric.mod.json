@@ -8,8 +8,8 @@
 		"河豚Hetun"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/Hetun921/HetunCommands",
+		"sources": "https://github.com/Hetun921/HetunCommands"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/hetuncommands/icon.png",
@@ -17,6 +17,9 @@
 	"entrypoints": {
 		"main": [
 			"com.hetun.hetuncommands.HetunCommands"
+		],
+		"modmenu": [
+			"com.hetun.hetuncommands.client.HetunCommandsModMenu"
 		]
 	},
 	"mixins": [
@@ -27,5 +30,8 @@
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
 	}
 }

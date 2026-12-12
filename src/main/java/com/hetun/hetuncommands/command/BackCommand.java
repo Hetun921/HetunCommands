@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import com.hetun.hetuncommands.back.BackPoint;
 import com.hetun.hetuncommands.back.BackPoints;
+import com.hetun.hetuncommands.util.Features;
 import com.hetun.hetuncommands.util.Teleports;
 
 /**
@@ -38,6 +39,9 @@ public final class BackCommand {
 	}
 
 	private static int back(CommandSourceStack source) throws CommandSyntaxException {
+		// 防御性检查：指令通常在注册阶段就按开关被剔除了，这里兜住"改了配置但没重进世界"的情况。
+		Features.requireEnabled(Features.backEnabled(), "back");
+
 		ServerPlayer player = source.getPlayerOrException();
 		BackPoint point = BackPoints.get(player);
 
