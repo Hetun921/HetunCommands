@@ -25,6 +25,7 @@ import com.hetun.hetuncommands.home.Home;
 import com.hetun.hetuncommands.home.HomeInput;
 import com.hetun.hetuncommands.home.Homes;
 import com.hetun.hetuncommands.util.Features;
+import com.hetun.hetuncommands.util.Messages;
 import com.hetun.hetuncommands.util.Teleports;
 
 /**
@@ -38,22 +39,19 @@ import com.hetun.hetuncommands.util.Teleports;
  * 所有参数都用原版的 {@code greedyString} 接收，再用 {@link HomeInput} 自行切分名称与描述。
  * 这样不引入任何自定义参数类型——命令树里全是原版类型，未装模组的原版客户端也能正常进服。
  * 名称不加引号即可写中文（含空格时用引号包住），描述直接写整句，中文与空格都会原样保留。
+ * <p>
+ * 提示文字存放在 {@code assets/hetuncommands/messages.json}，代码里只引用键名；
+ * 发出时仍包成 {@link Component#literal}，因此原版客户端看到的是明文而不是翻译键名。
  */
 public final class HomeCommand {
-	private static final Component USAGE = Component.literal(
-		"用法：/home set <名称> [描述]；/home del <名称>；/home tp <名称>；/home list"
-	);
-	private static final Component NO_HOMES = Component.literal("你还没有创建任何传送点");
-	private static final SimpleCommandExceptionType EXPECTED_NAME =
-		new SimpleCommandExceptionType(Component.literal("请指定传送点名称"));
-
 	private HomeCommand() {
 	}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(
 			Commands.literal("home")
-				.requires(Commands.hasPermission(Commands.LEVEL_ALL))
+				// 开关写进 requires：关掉后客户端连这条指令都看不见，重发命令树即刻生效。
+				.requires(source -> Features.visible(Features.homeEnabled(), source))
 				.executes(context -> usage(context.getSource()))
 				.then(
 					Commands.literal("set")
@@ -124,7 +122,7 @@ public final class HomeCommand {
 
 	private static int usage(CommandSourceStack source) throws CommandSyntaxException {
 		Features.requireEnabled(Features.homeEnabled(), "home");
-		source.sendSuccess(() -> USAGE, false);
+		source.sendSuccess(() -> Component.literal(Messages.text("home.usage")), false);
 		return 1;
 	}
 
@@ -138,14 +136,23 @@ public final class HomeCommand {
 		String description = split.description();
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		boolean existed = Homes.exists(player, name);
 		Homes.put(player, name, new Home(BackPoints.at(player), description));
 
-		String text = (existed ? "已更新传送点 " : "已创建传送点 ") + name
-			+ (description.isEmpty() ? "" : "（" + description + "）");
+		String text;
+
+		if (description.isEmpty()) {
+			text = Messages.format(existed ? "home.set.updated" : "home.set.created", name);
+		} else {
+			text = Messages.format(
+				existed ? "home.set.updated_with_desc" : "home.set.created_with_desc",
+				name,
+				description
+			);
+		}
 
 		source.sendSuccess(() -> Component.literal(text), false);
 		return 1;
@@ -158,14 +165,14 @@ public final class HomeCommand {
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		if (!Homes.remove(player, name)) {
 			throw notFound(name);
 		}
 
-		source.sendSuccess(() -> Component.literal("已删除传送点 " + name), false);
+		source.sendSuccess(() -> Component.literal(Messages.format("home.del.success", name)), false);
 		return 1;
 	}
 
@@ -176,7 +183,7 @@ public final class HomeCommand {
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		Home home = Homes.get(player, name);
@@ -188,11 +195,11 @@ public final class HomeCommand {
 		// 这里走统一的“带记录传送”，因此 /home tp 也会被 /back 记录。
 		if (!Teleports.teleportAndRecord(player, home.point(), source.getServer())) {
 			throw new SimpleCommandExceptionType(
-				Component.literal("传送点 " + name + " 所在的维度未被加载，无法传送")
+				Component.literal(Messages.format("home.tp.dimension_missing", name))
 			).create();
 		}
 
-		source.sendSuccess(() -> Component.literal("已传送到传送点 " + name), false);
+		source.sendSuccess(() -> Component.literal(Messages.format("home.tp.success", name)), false);
 		return 1;
 	}
 
@@ -203,24 +210,38 @@ public final class HomeCommand {
 		Map<String, Home> homes = Homes.all(player);
 
 		if (homes.isEmpty()) {
-			source.sendSuccess(() -> NO_HOMES, false);
+			source.sendSuccess(() -> Component.literal(Messages.text("home.list.empty")), false);
 			return 0;
 		}
 
 		List<String> names = sortedNames(homes);
 
-		source.sendSuccess(() -> Component.literal("你共有 " + homes.size() + " 个传送点："), false);
+		source.sendSuccess(
+			() -> Component.literal(Messages.format("home.list.header", homes.size())),
+			false
+		);
 
 		for (String name : names) {
 			Home home = homes.get(name);
-			String line = home.description().isEmpty() ? "- " + name : "- " + name + "：" + home.description();
+			String line = home.description().isEmpty()
+				? Messages.format("list.line", name)
+				: Messages.format("list.line_with_desc", name, home.description());
+
 			source.sendSuccess(() -> Component.literal(line), false);
 		}
 
 		return names.size();
 	}
 
+	private static CommandSyntaxException expectedName() {
+		return new SimpleCommandExceptionType(
+			Component.literal(Messages.text("home.error.name_expected"))
+		).create();
+	}
+
 	private static CommandSyntaxException notFound(String name) {
-		return new SimpleCommandExceptionType(Component.literal("找不到名为 " + name + " 的传送点")).create();
+		return new SimpleCommandExceptionType(
+			Component.literal(Messages.format("home.not_found", name))
+		).create();
 	}
 }

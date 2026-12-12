@@ -1,14 +1,15 @@
 package com.hetun.hetuncommands.client.gui;
 
-import java.util.function.Consumer;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 
-import com.hetun.hetuncommands.config.HetunConfig;
+import com.hetun.hetuncommands.config.Setting;
+import com.hetun.hetuncommands.util.CommandTree;
+import com.hetun.hetuncommands.util.Messages;
 
 /**
  * ModMenu 里的设置界面。
@@ -17,61 +18,52 @@ import com.hetun.hetuncommands.config.HetunConfig;
  * 省掉自己对着 26.3 新的 render-state 模型画背景和布局。选项本身用普通按钮自定义文案，
  * 不引入 Cloth Config 之类的额外模组依赖。
  * <p>
- * 每次改动都立即写回 {@code config/hetuncommands.json}，所以不需要额外的"保存"按钮。
+ * 选项清单不在这里另写一遍，而是遍历 {@link Setting}：与 {@code /hetuncommands} 用的是同一份定义，
+ * 所以以后加设置项只要动那个枚举 + 文案，界面和指令同时跟上，不会一边有、一边没有。
+ * <p>
+ * 每次改动都立即写回 {@code config/hetuncommands.json}，并重发一次命令树（单机时客户端与内置服务器
+ * 共用一个 JVM，改的就是服务器正在用的那份配置），因此不需要"保存"按钮，也不用重进世界。
+ * <p>
+ * 界面文字与指令提示共用同一份 {@code assets/hetuncommands/messages.json}，
+ * 这里只引用键名。本界面只在装了模组的客户端里出现，但同样走 {@code literal}，
+ * 与其余文本保持同一条渲染路径。
  */
 public class HetunConfigScreen extends OptionsSubScreen {
 	private static final int OPTION_WIDTH = 310;
 
-	/** 与 {@code PermissionLevel.byId} 的 0～4 对应，用于按钮文案。 */
-	private static final String[] LEVEL_NAMES = {"所有人", "OP", "管理员", "高级管理员", "服主"};
-
 	public HetunConfigScreen(Screen parent) {
-		super(parent, Minecraft.getInstance().options, Component.literal("HetunCommands 设置"));
+		super(parent, Minecraft.getInstance().options, Component.literal(Messages.text("screen.title")));
 	}
 
 	@Override
 	protected void addOptions() {
-		HetunConfig config = HetunConfig.get();
+		for (Setting setting : Setting.values()) {
+			this.list.addBig(optionButton(setting));
+		}
 
-		this.list.addHeader(Component.literal("改动会立即写入 config/hetuncommands.json；启用开关需重进世界或重启服务器后生效"));
-		this.list.addBig(toggle("启用 /back", config.enableBack, value -> config.enableBack = value));
-		this.list.addBig(toggle("死亡时记录返回点（/back 可回到死亡地点）", config.backRecordDeath, value -> config.backRecordDeath = value));
-		this.list.addBig(toggle("启用 /home", config.enableHome, value -> config.enableHome = value));
-		this.list.addBig(toggle("启用 /warp", config.enableWarp, value -> config.enableWarp = value));
-		this.list.addBig(permissionLevelButton());
-		this.list.addHeader(Component.literal("权限等级仅对专用服务器生效；单人存档与局域网联机不受限制"));
+		this.list.addHeader(Component.literal(Messages.text("screen.header.permission_scope")));
 	}
 
-	/** 布尔开关：按钮文字直接写明当前状态，点一下翻转并落盘。 */
-	private static Button toggle(String label, boolean initial, Consumer<Boolean> setter) {
-		boolean[] state = {initial};
-
-		return Button.builder(toggleText(label, state[0]), button -> {
-			state[0] = !state[0];
-			button.setMessage(toggleText(label, state[0]));
-			setter.accept(state[0]);
-			HetunConfig.save();
+	/** 一个设置一个按钮：布尔项点一下翻转，等级项点一下 +1（到顶回到 0）。 */
+	private static Button optionButton(Setting setting) {
+		return Button.builder(Component.literal(setting.optionLabel()), button -> {
+			setting.advance();
+			button.setMessage(Component.literal(setting.optionLabel()));
+			resendCommandTree();
 		}).width(OPTION_WIDTH).build();
 	}
 
-	private static Component toggleText(String label, boolean enabled) {
-		return Component.literal(label + "：" + (enabled ? "开" : "关"));
-	}
+	/**
+	 * 让开关立即反映到 Tab 补全与指令可用性上。
+	 * <p>
+	 * 只有单机存档拿得到内置服务器；连别人服务器时这里是 null，改的只是本机配置
+	 * （客户端设置影响不到服务器，这一点与之前一致）。投递到服务器线程执行，避免跨线程改命令树。
+	 */
+	private static void resendCommandTree() {
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
 
-	/** 权限等级：在 0～4 之间循环，点一次加一级，到顶回到 0。 */
-	private static Button permissionLevelButton() {
-		int[] level = {HetunConfig.clampLevel(HetunConfig.get().warpPermissionLevel)};
-
-		return Button.builder(levelText(level[0]), button -> {
-			level[0] = (level[0] + 1) % (HetunConfig.MAX_PERMISSION_LEVEL + 1);
-			button.setMessage(levelText(level[0]));
-			HetunConfig.get().warpPermissionLevel = level[0];
-			HetunConfig.save();
-		}).width(OPTION_WIDTH).build();
-	}
-
-	private static Component levelText(int level) {
-		int safe = HetunConfig.clampLevel(level);
-		return Component.literal("/warp 编辑权限等级：" + safe + "（" + LEVEL_NAMES[safe] + "）");
+		if (server != null) {
+			server.execute(() -> CommandTree.resend(server));
+		}
 	}
 }

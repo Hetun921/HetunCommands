@@ -1,0 +1,67 @@
+{
+	"back.success": "已返回上一次的位置",
+	"back.no_point": "没有可以返回的位置",
+	"back.dimension_missing": "目标维度未被加载，无法返回",
+
+	"command.disabled": "指令 /%s 已在配置文件 config/hetuncommands.json 中禁用",
+
+	"home.usage": "用法：/home set <名称> [描述]；/home del <名称>；/home tp <名称>；/home list",
+	"home.error.name_expected": "请指定传送点名称",
+	"home.not_found": "找不到名为 %s 的传送点",
+	"home.set.created": "已创建传送点 %s",
+	"home.set.created_with_desc": "已创建传送点 %s（%s）",
+	"home.set.updated": "已更新传送点 %s",
+	"home.set.updated_with_desc": "已更新传送点 %s（%s）",
+	"home.del.success": "已删除传送点 %s",
+	"home.tp.success": "已传送到传送点 %s",
+	"home.tp.dimension_missing": "传送点 %s 所在的维度未被加载，无法传送",
+	"home.list.empty": "你还没有创建任何传送点",
+	"home.list.header": "你共有 %s 个传送点：",
+
+	"warp.usage": "用法：/warp set <名称> [描述]；/warp del <名称>；/warp tp <名称>；/warp list",
+	"warp.error.name_expected": "请指定传送点名称",
+	"warp.permission.required": "创建或删除公共传送点需要权限等级 %s 以上",
+	"warp.not_found": "找不到名为 %s 的公共传送点",
+	"warp.set.created": "已创建公共传送点 %s",
+	"warp.set.created_with_desc": "已创建公共传送点 %s（%s）",
+	"warp.set.updated": "已更新公共传送点 %s",
+	"warp.set.updated_with_desc": "已更新公共传送点 %s（%s）",
+	"warp.del.success": "已删除公共传送点 %s",
+	"warp.tp.success": "已传送到公共传送点 %s",
+	"warp.tp.dimension_missing": "公共传送点 %s 所在的维度未被加载，无法传送",
+	"warp.list.empty": "服务器还没有创建任何公共传送点",
+	"warp.list.header": "服务器共有 %s 个公共传送点：",
+
+	"list.line": "- %s",
+	"list.line_with_desc": "- %s：%s",
+
+	"screen.title": "HetunCommands 设置",
+	"screen.header.permission_scope": "权限等级仅对专用服务器生效；单人存档与局域网联机不受限制",
+	"screen.option.enable_back": "启用 /back",
+	"screen.option.back_record_death": "死亡时记录返回点",
+	"screen.option.enable_home": "启用 /home",
+	"screen.option.enable_warp": "启用 /warp",
+	"screen.option.warp_permission": "/warp 编辑权限等级：%s（%s）",
+
+	"setting.header": "共 %s 项设置：",
+	"setting.line": "- %s（%s）：%s",
+	"setting.button": "[快捷更改]",
+	"setting.button.hover": "点击填入指令：%s",
+	"setting.detail": "%s：%s｜当前：%s｜可选：",
+	"setting.not_found": "没有名为 %s 的设置；可用设置名：%s",
+	"setting.value.invalid_boolean": "%s 只能填 True 或 False",
+	"setting.value.invalid_level": "%s 只能填 0～4 的整数",
+	"setting.changed": "已将 %s 设置为 %s",
+	"setting.permission.required": "更改设置需要权限等级 %s 以上",
+
+	"setting.warp_permission.name": "/warp 编辑权限等级",
+
+	"format.toggle_on": "：开",
+	"format.toggle_off": "：关",
+
+	"level.0": "所有人",
+	"level.1": "一级权限",
+	"level.2": "二级权限",
+	"level.3": "三级权限",
+	"level.4": "四级权限"
+}

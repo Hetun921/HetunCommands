@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier;
 import com.hetun.hetuncommands.back.BackPoints;
 import com.hetun.hetuncommands.command.BackCommand;
 import com.hetun.hetuncommands.command.HomeCommand;
+import com.hetun.hetuncommands.command.SettingsCommand;
 import com.hetun.hetuncommands.command.WarpCommand;
 import com.hetun.hetuncommands.config.HetunConfig;
 import com.hetun.hetuncommands.home.Homes;
@@ -38,30 +39,26 @@ public class HetunCommands implements ModInitializer {
 		Homes.init();
 		Warps.init();
 
-		// 注册指令：/back、/home、/warp
-		// 注意：命令树里只用原版参数类型（见各指令里的 greedyString），
+		// 注册指令：/back、/home、/warp、/hetuncommands
+		// 注意：命令树里只用原版参数类型（见各指令里的 greedyString / word），
 		// 不注册自定义参数类型——否则命令树下发时原版客户端无法解码，一进服就会被踢。
-		// 开关为 false 的指令不注册，因此改完配置需要重新进入世界（单人）或重启服务器（专用服）才生效。
+		//
+		// 四条指令一律注册，功能开关写在节点的 requires 里（Features.visible）：
+		// 这样用 /hetuncommands 或 ModMenu 改完设置、重发一次命令树就立刻生效，
+		// 不必重进世界或重启服务器。直接手改配置文件仍需重启（那次不会触发重发）。
 		CommandRegistrationCallback.EVENT.register(
 			(dispatcher, registryAccess, environment) -> {
-				if (Features.backEnabled()) {
-					BackCommand.register(dispatcher);
-				}
-
-				if (Features.homeEnabled()) {
-					HomeCommand.register(dispatcher);
-				}
-
-				if (Features.warpEnabled()) {
-					WarpCommand.register(dispatcher);
-				}
+				BackCommand.register(dispatcher);
+				HomeCommand.register(dispatcher);
+				WarpCommand.register(dispatcher);
+				SettingsCommand.register(dispatcher);
 			}
 		);
 
 		LOGGER.info("HetunCommands loaded: {} are ready.", enabledCommands());
 	}
 
-	/** 启动日志里列出实际注册了哪些指令，部署后一眼就能确认配置是否按预期生效。 */
+	/** 启动日志里列出实际启用了哪些功能，部署后一眼就能确认配置是否按预期生效。 */
 	private static String enabledCommands() {
 		List<String> names = new ArrayList<>();
 
@@ -77,7 +74,9 @@ public class HetunCommands implements ModInitializer {
 			names.add("/warp");
 		}
 
-		return names.isEmpty() ? "（所有功能均已在配置中禁用）" : String.join("、", names);
+		names.add(SettingsCommand.label());
+
+		return String.join("、", names);
 	}
 
 	public static Identifier id(String path) {

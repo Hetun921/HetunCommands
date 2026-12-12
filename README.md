@@ -1,6 +1,6 @@
 # HetunCommands
 
-一个 Fabric 指令模组：**`/back`**、**`/home`** 与 **`/warp`**。
+一个 Fabric 指令模组：**`/back`**、**`/home`**、**`/warp`**，以及用来改设置的 **`/hetuncommands`**。
 
 ## 功能
 
@@ -51,6 +51,24 @@
 
 数据随世界存档持久化于 `dimensions/minecraft/overworld/data/fabric/attachments.dat`。
 
+### /hetuncommands
+
+在聊天框里查看和修改下面《配置》里的那几项，与 Mod Menu 设置界面等价：
+
+| 用法 | 说明 |
+| --- | --- |
+| `/hetuncommands` | 逐行列出全部设置：设置名、当前状态，行末带 `[快捷更改]` |
+| `/hetuncommands <设置名>` | 查看该设置的介绍（就是它自己的名字）、当前状态；每个可选值都可点击 |
+| `/hetuncommands <设置名> <值>` | 修改并**立即生效**（写入配置文件） |
+
+设置名就是配置文件里对应项的名字（`enable_back`、`back_record_death`、`enable_home`、`enable_warp`、`warp_permission`）。布尔项的值写 `True` / `False`，权限等级写 `0`～`4`；打完设置名加空格按 Tab 会列出可选值。
+
+点每行末尾的 `[快捷更改]` 不会直接执行，而是把 `/hetuncommands <设置名> `（末尾留一个空格）填进聊天输入框，接着打值或按 Tab 选即可；查看单项设置时，`可选：` 后面的每个值也可以直接点击。
+
+改完立刻生效：`/back`、`/home`、`/warp` 会当场从 Tab 补全里出现或消失，不需要重进世界或重启服务器。**只有直接编辑配置文件时才需要重启。**
+
+在专用服务器上，改设置需要权限等级 2（与 `/gamerule` 同级）；单人存档与局域网联机不受限制。
+
 ### 配置
 
 配置文件：`config/hetuncommands.json`（首次启动自动生成）。专用于服务器时就是服务器根目录下的 `config/hetuncommands.json`。
@@ -73,16 +91,16 @@
 | `enableWarp` | `true` | 是否启用 `/warp` |
 | `warpPermissionLevel` | `1` | `/warp set`、`/warp del` 所需权限等级（0～4，0 = 所有人），仅专用服务器生效 |
 
-开关决定的是**指令是否注册**，因此改完需要重新进入世界（单人）或重启服务器（专用服）才生效。启动日志会列出实际注册了哪些指令：`HetunCommands loaded: /back、/home、/warp are ready.`。
+开关写在指令节点的权限判定里，因此用 `/hetuncommands` 或 Mod Menu 改完会重发一次命令树、**即刻生效**；只有直接手改这个文件时才需要重新进入世界（单人）或重启服务器（专用服）。启动日志会列出实际启用的功能：`HetunCommands loaded: /back、/home、/warp、/hetuncommands are ready.`。
 
 ### 设置界面
 
-装了 [Mod Menu](https://modrinth.com/mod/modmenu) 时，可以在 Mod Menu 的模组列表里点 HetunCommands 的配置按钮打开图形化设置（选项与配置文件一一对应，改动立即写入）。**Mod Menu 是可选依赖**，不装不影响模组运行。
+装了 [Mod Menu](https://modrinth.com/mod/modmenu) 时，可以在 Mod Menu 的模组列表里点 HetunCommands 的配置按钮打开图形化设置（选项与配置文件一一对应，改动立即写入并生效）。**Mod Menu 是可选依赖**，不装不影响模组运行，此时用 `/hetuncommands` 一样能改。
 
-注意：设置界面读写的是**本机**的 `config/hetuncommands.json`。连接他人服务器时，改的是自己客户端的文件，不会影响服务器——服务器的配置请在服务器上直接编辑该文件。
+注意：设置界面读写的是**本机**的 `config/hetuncommands.json`。连接他人服务器时，改的是自己客户端的文件，不会影响服务器——服务器的设置请在服务器上用 `/hetuncommands` 修改。
 
 
-提示文字全部为代码内的字面量，不做本地化，工程内没有任何语言文件——这样纯服务端运行时，未装模组的原版客户端也能正常显示中文，而不是翻译键名。
+提示文字全部集中在一份随 jar 分发的 `assets/hetuncommands/messages.json` 里，代码只引用键名；发出前就取成明文再包装，所以工程内没有任何语言文件，纯服务端运行时未装模组的原版客户端也能正常显示中文，而不是翻译键名。
 
 **纯服务端可用**：命令树里只使用原版参数类型（`greedyString`），不注册自定义参数类型、不下发资源包、不依赖任何客户端内容，因此未装模组的原版客户端可以直接进服并使用全部指令。
 
@@ -93,10 +111,14 @@
 | `command/BackCommand.java` | 注册并执行 `/back` |
 | `command/HomeCommand.java` | 注册并执行 `/home` 的四个子指令，并提供名称补全 |
 | `command/WarpCommand.java` | 注册并执行 `/warp` 的四个子指令，`set`/`del` 受权限限制 |
+| `command/SettingsCommand.java` | 注册并执行 `/hetuncommands`：列设置、看介绍、改值，含值补全与可点击的快捷更改 |
 | `home/HomeInput.java` | 解析 `greedyString` 收到的文本，切分名称与描述（支持中文与引号） |
 | `util/Teleports.java` | 统一的“带记录传送”：先记返回点，再传送（`/back`、`/home tp`、`/warp tp` 共用） |
-| `util/Features.java` | 配置开关的集中读取点 |
+| `util/Messages.java` | 读取 `assets/hetuncommands/messages.json`（`text` / `format` / `has`） |
+| `util/CommandTree.java` | 重发命令树，让设置改动立即反映到 Tab 补全与指令可用性 |
+| `util/Features.java` | 配置开关的集中读取点，兼作指令节点的可见性判定 |
 | `config/HetunConfig.java` | 读写 `config/hetuncommands.json` |
+| `config/Setting.java` | 可改设置清单，`/hetuncommands` 与设置界面共用的唯一来源 |
 | `back/BackPoint.java` | 位置数据（维度 + 精确坐标 + 朝向）及 Codec |
 | `back/BackPoints.java` | 每个玩家一个返回点，持久化 + 死亡复制 |
 | `home/Home.java` | 传送点数据（位置 + 描述）及 Codec |

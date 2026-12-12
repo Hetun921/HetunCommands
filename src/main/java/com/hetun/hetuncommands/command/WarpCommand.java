@@ -31,6 +31,7 @@ import com.hetun.hetuncommands.config.HetunConfig;
 import com.hetun.hetuncommands.home.Home;
 import com.hetun.hetuncommands.home.HomeInput;
 import com.hetun.hetuncommands.util.Features;
+import com.hetun.hetuncommands.util.Messages;
 import com.hetun.hetuncommands.util.Teleports;
 import com.hetun.hetuncommands.warp.Warps;
 
@@ -44,22 +45,18 @@ import com.hetun.hetuncommands.warp.Warps;
  * </pre>
  * 与 /home 的区别只有两点：数据是服务器共用的，且 set / del 受权限限制。
  * 参数同样只用原版 {@code greedyString}，不引入自定义参数类型（见交接文档 §6）。
+ * <p>
+ * 提示文字存放在 {@code assets/hetuncommands/messages.json}，发出时包成 {@link Component#literal}。
  */
 public final class WarpCommand {
-	private static final Component USAGE = Component.literal(
-		"用法：/warp set <名称> [描述]；/warp del <名称>；/warp tp <名称>；/warp list"
-	);
-	private static final Component NO_WARPS = Component.literal("服务器还没有创建任何公共传送点");
-	private static final SimpleCommandExceptionType EXPECTED_NAME =
-		new SimpleCommandExceptionType(Component.literal("请指定传送点名称"));
-
 	private WarpCommand() {
 	}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(
 			Commands.literal("warp")
-				.requires(Commands.hasPermission(Commands.LEVEL_ALL))
+				// 开关写进 requires：关掉后客户端连这条指令都看不见，重发命令树即刻生效。
+				.requires(source -> Features.visible(Features.warpEnabled(), source))
 				.executes(context -> usage(context.getSource()))
 				.then(
 					Commands.literal("set")
@@ -123,7 +120,7 @@ public final class WarpCommand {
 
 		int level = HetunConfig.clampLevel(HetunConfig.get().warpPermissionLevel);
 		throw new SimpleCommandExceptionType(
-			Component.literal("创建或删除公共传送点需要权限等级 " + level + " 以上")
+			Component.literal(Messages.format("warp.permission.required", level))
 		).create();
 	}
 
@@ -157,7 +154,7 @@ public final class WarpCommand {
 	}
 
 	private static int usage(CommandSourceStack source) {
-		source.sendSuccess(() -> USAGE, false);
+		source.sendSuccess(() -> Component.literal(Messages.text("warp.usage")), false);
 		return 1;
 	}
 
@@ -174,14 +171,23 @@ public final class WarpCommand {
 		String description = split.description();
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		boolean existed = Warps.exists(source.getServer(), name);
 		Warps.put(source.getServer(), name, new Home(BackPoints.at(player), description));
 
-		String text = (existed ? "已更新公共传送点 " : "已创建公共传送点 ") + name
-			+ (description.isEmpty() ? "" : "（" + description + "）");
+		String text;
+
+		if (description.isEmpty()) {
+			text = Messages.format(existed ? "warp.set.updated" : "warp.set.created", name);
+		} else {
+			text = Messages.format(
+				existed ? "warp.set.updated_with_desc" : "warp.set.created_with_desc",
+				name,
+				description
+			);
+		}
 
 		source.sendSuccess(() -> Component.literal(text), false);
 		return 1;
@@ -195,14 +201,14 @@ public final class WarpCommand {
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		if (!Warps.remove(source.getServer(), name)) {
 			throw notFound(name);
 		}
 
-		source.sendSuccess(() -> Component.literal("已删除公共传送点 " + name), false);
+		source.sendSuccess(() -> Component.literal(Messages.format("warp.del.success", name)), false);
 		return 1;
 	}
 
@@ -214,7 +220,7 @@ public final class WarpCommand {
 		String name = HomeInput.nameOf(StringArgumentType.getString(context, "name"));
 
 		if (name.isEmpty()) {
-			throw EXPECTED_NAME.create();
+			throw expectedName();
 		}
 
 		Home warp = Warps.get(source.getServer(), name);
@@ -226,11 +232,11 @@ public final class WarpCommand {
 		// 与 /home tp 一致：走统一的"带记录传送"，因此 /warp tp 也能被 /back 退回。
 		if (!Teleports.teleportAndRecord(player, warp.point(), source.getServer())) {
 			throw new SimpleCommandExceptionType(
-				Component.literal("公共传送点 " + name + " 所在的维度未被加载，无法传送")
+				Component.literal(Messages.format("warp.tp.dimension_missing", name))
 			).create();
 		}
 
-		source.sendSuccess(() -> Component.literal("已传送到公共传送点 " + name), false);
+		source.sendSuccess(() -> Component.literal(Messages.format("warp.tp.success", name)), false);
 		return 1;
 	}
 
@@ -239,24 +245,38 @@ public final class WarpCommand {
 		Map<String, Home> warps = Warps.all(source.getServer());
 
 		if (warps.isEmpty()) {
-			source.sendSuccess(() -> NO_WARPS, false);
+			source.sendSuccess(() -> Component.literal(Messages.text("warp.list.empty")), false);
 			return 0;
 		}
 
 		List<String> names = sortedNames(warps);
 
-		source.sendSuccess(() -> Component.literal("服务器共有 " + warps.size() + " 个公共传送点："), false);
+		source.sendSuccess(
+			() -> Component.literal(Messages.format("warp.list.header", warps.size())),
+			false
+		);
 
 		for (String name : names) {
 			Home warp = warps.get(name);
-			String line = warp.description().isEmpty() ? "- " + name : "- " + name + "：" + warp.description();
+			String line = warp.description().isEmpty()
+				? Messages.format("list.line", name)
+				: Messages.format("list.line_with_desc", name, warp.description());
+
 			source.sendSuccess(() -> Component.literal(line), false);
 		}
 
 		return names.size();
 	}
 
+	private static CommandSyntaxException expectedName() {
+		return new SimpleCommandExceptionType(
+			Component.literal(Messages.text("warp.error.name_expected"))
+		).create();
+	}
+
 	private static CommandSyntaxException notFound(String name) {
-		return new SimpleCommandExceptionType(Component.literal("找不到名为 " + name + " 的公共传送点")).create();
+		return new SimpleCommandExceptionType(
+			Component.literal(Messages.format("warp.not_found", name))
+		).create();
 	}
 }
